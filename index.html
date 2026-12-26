@@ -113,7 +113,7 @@ html.dark .lyr{color:var(--accent2);border-color:var(--accent2)}
 .vclose,.vgear{width:42px!important;height:42px!important;font-size:17px!important}.vedit{right:60px!important}
 .pageflag{top:calc(56px + env(safe-area-inset-top))!important}
 .stage.inv img{filter:invert(.9) hue-rotate(180deg)}.stage.inv svg.ovl{filter:invert(.9) hue-rotate(180deg)}.stage.inv .slide img{background:#fff}.stage.inv,.stage.inv .slide{background:#161616}
-.songtag{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:7;max-width:70%;background:rgba(20,18,30,.82);color:#fff;font-size:14px;font-weight:800;padding:8px 14px;border-radius:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .4s}.songtag.hid{opacity:0}
+.songtag{position:absolute;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);z-index:7;max-width:70%;background:rgba(20,18,30,.82);color:#fff;font-size:14px;font-weight:800;padding:8px 14px;border-radius:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .4s}.songtag.hid{opacity:0}
 .mv button{width:36px;height:27px;font-size:13px}
 .seth{display:flex;align-items:center;justify-content:space-between;gap:8px}.seth .secttl{margin-right:auto}.seth .rm{padding:5px 9px;font-size:12px;margin-top:12px;white-space:nowrap}
 .msgp{touch-action:manipulation}.msgpick{display:block;background:var(--accent);color:#fff;border-radius:16px;padding:26px 14px;text-align:center;cursor:pointer;box-shadow:var(--shadow);position:relative}html.dark .msgpick{color:#15121f}.msgpick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.msgpick b{display:block;font-size:20px}.msgpick span{font-size:14px;display:block;margin-top:6px}.msgh{font-weight:800;font-size:17px;margin:24px 0 8px}.msgc,.msgi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 10px;box-shadow:var(--shadow)}.msgc b{display:block;font-size:17px;margin:2px 0}.msgc small{color:var(--sub);font-size:13.5px;display:block;overflow-wrap:anywhere}.msgb{display:flex;gap:8px;margin-top:10px}.msgb button{flex:1;min-height:46px;border-radius:12px;border:1.5px solid var(--accent);background:var(--card);color:var(--accent);font-size:15px;font-weight:800;font-family:inherit}.msgb .d{border-color:#c0392b;color:#c0392b}.msgl{display:block;font-weight:800;font-size:15px;margin:0 0 14px}.msgl input,.msgl textarea,.msgl select,.msgi .r,.msgi textarea{display:block;width:100%;margin-top:6px;font-size:17px;font-weight:500;line-height:1.5;font-family:inherit;padding:11px 12px;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);-webkit-appearance:none;appearance:none}.msgi textarea{font-size:16px}.msgi.off .r,.msgi.off textarea{display:none}.msgi.off{opacity:.65}.msgk{display:flex;align-items:center;gap:10px;min-height:36px;font-weight:800;font-size:15px}.msgk input{width:26px;height:26px;accent-color:var(--accent)}
@@ -129,7 +129,7 @@ html.dark .lyr{color:var(--accent2);border-color:var(--accent2)}
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
 <script>
-const BUILD='202612270200';
+const BUILD='202612270300';
 const LS_DRAFT='ws_draft_v1',LS_DARK='ws_dark_v1',LS_K='ws_k_v1',LS_HIDE='ws_hidden_v1',LS_PAT='ws_pat_v1';
 const REPO_API='https://api.github.com/repos/Shouronpoumanju/sanbi-k4m2p8/contents/setlist.enc';
 const KEYS_API='https://api.github.com/repos/Shouronpoumanju/sanbi-k4m2p8/contents/keys.json';
@@ -215,7 +215,7 @@ document.addEventListener('visibilitychange',()=>{const V0=document.getElementBy
 const LS_KEK='ws_kek_v1';
 async function kekBits(passcode,saltB64,iters){const base=await crypto.subtle.importKey('raw',enc8(passcode),{name:'PBKDF2'},false,['deriveBits']);return crypto.subtle.deriveBits({name:'PBKDF2',salt:b64d(saltB64),iterations:iters,hash:'SHA-256'},base,256)}
 async function kekFromBits(bits){return crypto.subtle.importKey('raw',bits,{name:'AES-GCM'},false,['decrypt'])}
-function tierOf(r){return TIERS.find(T=>T.r===r)}
+function tierOf(r){const kb=load(LS_KEK);return (kb&&kb.s&&kb.r===r&&TIERS.find(T=>T.r===r&&T.s===kb.s&&KEYS&&KEYS[T.w]))||TIERS.find(T=>T.r===r&&KEYS&&KEYS[T.w])||TIERS.find(T=>T.r===r)}
 async function autoToken(){
   const T=tierOf(role());if(!T||!T.t||!KEYS||!KEYS[T.t])return 'na';
   const kb=load(LS_KEK);if(!kb||kb.r!==T.r)return 'nokek';
@@ -226,21 +226,23 @@ async function autoToken(){
 }
 function tokenStale(){const T=tierOf(role());if(!T||!T.t)return false;const p=load(LS_PAT)||'';return !p||/^ghp_/.test(p)||window.__tokstate==='badkek'}
 async function reauth(passcode){
-  const T=tierOf(role());if(!T||!T.t)throw new Error('この役割には不要です');
-  const bits=await kekBits(passcode,KEYS[T.s],KEYS.iters);const kek=await kekFromBits(bits);
-  const w=b64d(KEYS[T.w]);await crypto.subtle.decrypt({name:'AES-GCM',iv:w.slice(0,12)},kek,w.slice(12));
-  const tw=b64d(KEYS[T.t]);const tok=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:tw.slice(0,12)},kek,tw.slice(12)));
-  save(LS_KEK,{r:T.r,k:b64e(bits)});save(LS_PAT,tok);window.__tokstate='ok';
+  const L=TIERS.filter(T=>T.r===role()&&T.t&&KEYS[T.w]&&KEYS[T.t]);if(!L.length)throw new Error('この役割には不要です');
+  for(const T of L){try{
+    const bits=await kekBits(passcode,KEYS[T.s],KEYS.iters);const kek=await kekFromBits(bits);
+    const w=b64d(KEYS[T.w]);await crypto.subtle.decrypt({name:'AES-GCM',iv:w.slice(0,12)},kek,w.slice(12));
+    const tw=b64d(KEYS[T.t]);const tok=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:tw.slice(0,12)},kek,tw.slice(12)));
+    save(LS_KEK,{r:T.r,k:b64e(bits),s:T.s});save(LS_PAT,tok);window.__tokstate='ok';return}catch(e){}}
+  throw new Error('bad passcode');
 }
 function openReauthSheet(msg){
   const sh=document.getElementById('sheet');if(!sh||sh.querySelector('#rapw'))return;
   sh.innerHTML='<div class="sheetbox"><h3>🔑 合言葉をもう一度</h3><div class="sub">'+esc(msg||'配信用の鍵を取り直します。この端末では今回だけで、以後は自動です。')+'</div>'
-   +'<input class="search" id="rapw" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="'+esc(ROLENAME[role()]||'')+'の合言葉" style="margin-top:10px">'
+   +'<input class="search" id="rapw" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="'+esc(ROLENAME[role()]||'')+'の合言葉か、もらったリンク" style="margin-top:10px">'
    +'<button class="btn" id="raok" style="margin-top:8px">取り直す</button><button class="btn ghost" id="rang" style="margin-top:8px">あとで</button></div>';
   sh.classList.add('on');sh.onclick=e=>{if(e.target===sh)sh.classList.remove('on')};
   const inp=document.getElementById('rapw');setTimeout(()=>inp.focus(),80);
   document.getElementById('rang').onclick=()=>sh.classList.remove('on');
-  const go=async()=>{const v=inp.value.trim();if(!v){toast('合言葉を入れてください');return}const b=document.getElementById('raok');b.disabled=true;b.textContent='確認中…';
+  const go=async()=>{const v=passNorm(inp.value.trim());if(!v){toast('合言葉を入れてください');return}const b=document.getElementById('raok');b.disabled=true;b.textContent='確認中…';
     let ok=false;for(const c of [v,v.toLowerCase(),v.charAt(0).toLowerCase()+v.slice(1)]){try{await reauth(c);ok=true;break}catch(e){}}
     if(!ok){b.disabled=false;b.textContent='取り直す';toast('合言葉が違うようです');return}
     sh.classList.remove('on');toast('準備ができました。もう一度ボタンを押してください');try{render()}catch(e){}};
@@ -254,7 +256,11 @@ async function deriveKEK(passcode,saltB64,iters){
 const TIERS=[{r:'viewer',s:'salt',w:'wrapped',t:null},
              {r:'lead',s:'salt4',w:'wrapped4',t:'tokenw4'},
              {r:'lib',s:'salt3',w:'wrapped3',t:'tokenw3'},
-             {r:'admin',s:'salt2',w:'wrapped2',t:'tokenw'}];
+             {r:'admin',s:'salt2',w:'wrapped2',t:'tokenw'},
+             /* ws_link_v1：専用リンク用の鍵（長いので当てられない）。上の合言葉の分は、移行が済んだら外す */
+             {r:'lead',s:'salt6',w:'wrapped6',t:'tokenw6'},{r:'lib',s:'salt7',w:'wrapped7',t:'tokenw7'},{r:'admin',s:'salt8',w:'wrapped8',t:'tokenw8'}];
+/* リンクをそのまま貼り付けても、中の鍵を取り出して使う */
+function passNorm(v){const m=/[#?&]k=([\w-]{8,80})/.exec(v||'');return m?m[1]:(v||'')}
 async function unlockWith(passcode){
   let rawK=null,hit=null;
   for(let i=0;i<TIERS.length;i++){
@@ -264,7 +270,7 @@ async function unlockWith(passcode){
       const kbits=await kekBits(passcode,KEYS[T.s],KEYS.iters);const kek=await kekFromBits(kbits);
       const w=b64d(KEYS[T.w]);
       rawK=await crypto.subtle.decrypt({name:'AES-GCM',iv:w.slice(0,12)},kek,w.slice(12));
-      hit=T;if(T.t)save(LS_KEK,{r:T.r,k:b64e(kbits)});
+      hit=T;if(T.t)save(LS_KEK,{r:T.r,k:b64e(kbits),s:T.s});
       if(T.t&&KEYS[T.t]){
         try{const tw=b64d(KEYS[T.t]);
           save(LS_PAT,new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:tw.slice(0,12)},kek,tw.slice(12))));
@@ -314,22 +320,27 @@ async function decImg(path){if(imgCache[path])return imgCache[path];const b=awai
         location.replace(location.pathname+'?b='+encodeURIComponent(bt)+location.hash);return;}}
   }catch(e){}
   try{KEYS=await fetch('keys.json?cb='+Date.now(),{cache:'no-store'}).then(r=>r.json())}catch(e){showLoadFail();return}
+  /* ws_link_v1：専用リンク（#k=…）で開いたら、合言葉を打たずにその役割で入る。鍵は端末に入れたらアドレスから消す */
+  const hk=(location.hash.match(/^#k=([\w-]{8,80})$/)||[])[1];let linkErr='';
+  if(hk){try{history.replaceState(null,'',location.pathname)}catch(e){}
+    try{await unlockWith(hk);window.__tokstate='ok';setTimeout(()=>toast((ROLENAME[role()]||'メンバー')+'として入りました'),900)}
+    catch(e){linkErr='このリンクでは開けませんでした。リンクが途中で切れていないか確かめてください。';if(load(LS_K))setTimeout(()=>toast(linkErr),900)}}
   const sk=load(LS_K);
   if(sk){try{await importStoredK(sk);await boot();return}catch(e){if(!(e&&e.name==='OperationError')){showLoadFail();return}}}
-  showUnlock();
+  showUnlock(linkErr);
 })();
 function showLoadFail(){app.innerHTML='<div class="center"><div style="font-size:40px">📶</div><div style="font-size:17px;font-weight:800;color:var(--ink)">読み込めませんでした</div><div>電波の届くところで、もう一度お試しください。</div><button class="btn" id="rl" style="margin-top:14px;max-width:260px">もう一度読み込む</button></div>';document.getElementById('rl').onclick=()=>location.reload()}
 function showUnlock(msg){
   app.innerHTML=`<div class="center"><div class="lock">
     <h2>🔒 合言葉を入力</h2>
-    <p>このアプリはチーム限定です。合言葉はこの端末で最初の1回だけ。次回からは自動で開きます。</p>
-    <input id="pc" type="password" inputmode="text" placeholder="合言葉" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <p>このアプリはチーム限定です。合言葉はこの端末で最初の1回だけ。次回からは自動で開きます。</p><p style="font-size:13px">専用リンクをもらった人は、リンクをそのまま貼り付けても開けます。</p>
+    <input id="pc" type="password" inputmode="text" placeholder="合言葉（またはリンク）" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
     <div class="err" id="err">${msg||''}</div>
     <button class="btn" id="go" style="margin-top:14px">開く</button>
   </div></div>`;
   const pc=document.getElementById('pc'),go=document.getElementById('go');
   const tryit=async()=>{go.disabled=true;document.getElementById('err').textContent='確認中…';
-    const raw=pc.value.trim();
+    const raw=passNorm(pc.value.trim());
     const vars=[raw];
     if(raw.toLowerCase()!==raw)vars.push(raw.toLowerCase());
     if(raw&&raw[0].toLowerCase()!==raw[0])vars.push(raw[0].toLowerCase()+raw.slice(1));
