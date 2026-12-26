@@ -208,7 +208,8 @@ const MSGP=(function(){
 function isoD(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function sundayFrom(d){d=new Date(d);d.setDate(d.getDate()+((7-d.getDay())%7));return d}
 function jpD(s){const a=s.split('-').map(Number),d=new Date(a[0],a[1]-1,a[2]);return (d.getMonth()+1)+'月'+d.getDate()+'日('+'日月火水木金土'[d.getDay()]+')'}
-(async()=>{const s=load(LS),m=$i('m');if(!s)return drawLogin(m);m.innerHTML='<p class="hint">開いています…</p>';
+/* ws_pastorlink_v1：専用リンク（#k=…）で開いたら、合言葉を打たずに入れる。#より後ろはサーバーに送られない。お気に入りからも開けるよう残しておく */
+(async()=>{const s=load(LS),m=$i('m'),h=(location.hash.match(/^#k=([\w-]{12,80})$/)||[])[1],byLink=async()=>{if(!h)return drawLogin(m);m.innerHTML='<p class="hint">開いています…</p>';try{if(await login(h))return drawTop()}catch(e){m.innerHTML='<p>'+esc(emsg(e))+'</p><button class="btn" onclick="location.reload()">もう一度開く</button>';return}drawLogin(m);toast('リンクが途中で切れているようです')};if(!s)return byLink();m.innerHTML='<p class="hint">開いています…</p>';
   let K;try{K=await keys()}catch(e){m.innerHTML='<p>'+esc(emsg(e))+'</p><button class="btn" onclick="location.reload()">もう一度開く</button>';return}
-  try{await unlock(b64d(s.k),TIERS[s.i],K);drawTop()}catch(e){drawLogin(m)}})();
+  try{await unlock(b64d(s.k),TIERS[s.i],K);drawTop()}catch(e){byLink()}})();
 </script></body></html>
