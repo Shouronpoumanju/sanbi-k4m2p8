@@ -26,6 +26,13 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(16p
 .editbadge{font-size:10.5px;color:var(--sub);border:1px solid var(--line);border-radius:20px;padding:2px 8px;margin-top:6px;display:inline-block}
 .iconbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 13px;font-size:14px;font-weight:600;box-shadow:var(--shadow);cursor:pointer;flex:0 0 auto}
 main{flex:1;padding:14px 14px 44px}
+.sets{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}.sets::-webkit-scrollbar{display:none}
+.sets button{flex:0 0 auto;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:9px 15px;font-size:15px;font-weight:800;min-height:52px;text-align:left;cursor:pointer;box-shadow:var(--shadow)}
+.sets button small{display:block;font-size:11.5px;font-weight:600;opacity:.75;margin-top:1px;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sets button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.setsttl{font-size:12px;font-weight:800;color:var(--sub);margin:2px 2px 6px;letter-spacing:.04em}
+.pastbar{display:flex;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--accent2);border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:13.5px;font-weight:700;color:var(--ink)}
+.pastbar button{margin-left:auto;flex:0 0 auto;border:none;border-radius:11px;background:var(--accent);color:#fff;font-weight:800;font-size:14px;padding:10px 14px;min-height:44px;cursor:pointer}
 .hint{font-size:12.5px;color:var(--sub);text-align:center;margin:6px 0 14px}
 .logoutbox{margin:26px 0 34px;text-align:center;font-size:12px;color:var(--sub);line-height:1.9}
 .logoutbtn{background:none;border:0;color:var(--sub);font-size:12px;text-decoration:underline;padding:6px 12px;cursor:pointer;font-family:inherit}
@@ -131,7 +138,7 @@ html.dark .lyr{color:var(--accent2);border-color:var(--accent2)}
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
 <script>
-const BUILD='202612311900';
+const BUILD='202612312330';
 const LS_DRAFT='ws_draft_v1',LS_DARK='ws_dark_v1',LS_K='ws_k_v1',LS_HIDE='ws_hidden_v1',LS_PAT='ws_pat_v1';
 const REPO_API='https://api.github.com/repos/Shouronpoumanju/sanbi-k4m2p8/contents/setlist.enc';
 const KEYS_API='https://api.github.com/repos/Shouronpoumanju/sanbi-k4m2p8/contents/keys.json';
@@ -395,7 +402,10 @@ async function boot(){
   /* 今週の分と、1週間以内に始まる予約の分は、先に取っておく（電波が無くても開けるように） */
   setTimeout(()=>{try{const ids=new Set((PUB&&PUB.l)||[]);rsvList().forEach(e=>{if(e.from-Date.now()<7*86400000)e.l.forEach(i=>ids.add(i))});ids.forEach(id=>{const s0=BYID[id];if(s0)s0.pages.forEach(pp=>{fetch(pp).catch(()=>{})})})}catch(e){}},1500);
   shared=parseHash();render();
-  window.addEventListener('hashchange',()=>{if(location.hash==='#reset'){try{localStorage.removeItem(LS_K);localStorage.removeItem(LS_ADMIN);localStorage.removeItem(LS_ROLE);localStorage.removeItem(LS_PAT)}catch(e){};location.reload();return}shared=parseHash();route='home';render()});
+  /* ws_pastsets_v1：前のセット用に履歴を読む（見るだけの人も。終わったらホームを描き直す） */
+  if(HIST===null&&!shared)fetchHist().then(hh=>{if(HIST===null){HIST=hh;calcUsage()}
+    if(route==='home'&&!shared&&!document.getElementById('viewer').classList.contains('on')&&pastSets().length){const y=window.scrollY;render();window.scrollTo(0,y)}}).catch(()=>{});
+  window.addEventListener('hashchange',()=>{if(location.hash==='#reset'){try{localStorage.removeItem(LS_K);localStorage.removeItem(LS_ADMIN);localStorage.removeItem(LS_ROLE);localStorage.removeItem(LS_PAT)}catch(e){};location.reload();return}shared=parseHash();route='home';VIEWSET=null;render()});
 }
 
 function parseHash(){const h=location.hash.replace(/^#/,'');if(!h)return null;const p=new URLSearchParams(h);const l=(p.get('l')||'').split(',').filter(Boolean);if(!l.length)return null;const d=+(p.get('d')||0);if(!d||Date.now()-d>604800000)return{expired:true};return{t:decodeURIComponent(p.get('t')||'今週の賛美'),s:decodeURIComponent(p.get('s')||''),l}}
@@ -585,6 +595,21 @@ async function saveNotes(fn){NOTES=await safeUpdate(NOTES_API,l=>fn(Array.isArra
 function fmtDate(ms){const d=new Date(ms);return (d.getMonth()+1)+'/'+d.getDate()}
 function openCount(){return NOTES.filter(n=>!n.done).length}
 function currentList(){if(shared)return{t:shared.t,s:shared.s,ids:shared.l.filter(id=>BYID[id])};if(PUB)return{t:PUB.t,s:PUB.s,ids:PUB.l.filter(id=>BYID[id])};return null}
+/* ws_pastsets_v1：前の配信（過去のセット）もホームでタップするだけで切り替えて開ける。
+   履歴（history.enc）と、もう始まった予約から作る。同じ日付ラベルは新しい1件だけ。いま配信中の分は「今週」ボタン */
+let VIEWSET=null;
+function setKey(e){return (e.l||[]).join(',')+'|'+(e.s||'')}
+function pastSets(){const out=[],seen=new Set(),now=Date.now();
+  if(PUB){seen.add(setKey(PUB));if(PUB.s)seen.add('s:'+PUB.s)}
+  const all=(HIST||[]).slice();
+  ((PUBRAW&&PUBRAW.q)||[]).forEach(e=>{if(e&&e.l&&e.l.length&&e.from<=now)all.push({t:e.t,s:e.s,l:e.l,d:e.from})});
+  if(PUBRAW&&PUBRAW.l&&PUBRAW.l.length&&PUBRAW.d)all.push({t:PUBRAW.t,s:PUBRAW.s,l:PUBRAW.l,d:PUBRAW.d});
+  all.sort((a,b)=>(b.d||0)-(a.d||0));
+  all.forEach(e=>{if(!e||!e.l||!e.l.length||(e.d||0)>now)return;if(!e.l.some(id=>BYID[id]))return;
+    const k=setKey(e),sk='s:'+(e.s||'');if(seen.has(k)||(e.s&&seen.has(sk)))return;
+    seen.add(k);if(e.s)seen.add(sk);out.push(e)});
+  return out.slice(0,30)}
+function setChipLabel(e){const s=(e.s||'').replace(/\s+礼拝$/,'').trim();return s||fmtDate(e.d||0)}
 function render(){if(route==='msg'&&isStaff())return renderMsg();if(route==='appr'&&isStaff())return renderAppr();if(route==='admin'&&canSelect())return renderAdmin();if(route==='lib'&&isStaff())return renderLib();if(route==='notes'&&isStaff())return renderNotes();renderHome()}
 
 /* ws_message_v1：牧師のメッセージ（Word）からタイトルと聖書箇所を読み取り、教会のMacの投影用パワポに入れる。
@@ -773,20 +798,38 @@ function drawMsgForm(m){const F=MSGF;
 
 function renderHome(){
   if(shared&&shared.expired){app.innerHTML='<div class="center"><div style="font-size:40px">\u23f3</div><div style="font-size:18px;font-weight:800;color:var(--ink)">\u3053\u306e\u5171\u6709\u30ea\u30f3\u30af\u306f\u671f\u9650\u5207\u308c\u3067\u3059</div><div>\u5171\u6709\u30ea\u30f3\u30af\u306f\u4f5c\u6210\u304b\u30891\u9031\u9593\u3067\u81ea\u52d5\u7684\u306b\u7121\u52b9\u306b\u306a\u308a\u307e\u3059\u3002<br>\u65b0\u3057\u3044\u30ea\u30f3\u30af\u3092\u9001\u3063\u3066\u3082\u3089\u3063\u3066\u304f\u3060\u3055\u3044\u3002</div></div>';return}
-  const cur=currentList();app.innerHTML='';
+  const PS=shared?[]:pastSets();
+  if(VIEWSET&&!PS.some(e=>setKey(e)===VIEWSET.k))VIEWSET=null;
+  const cur=(!shared&&VIEWSET)?{t:VIEWSET.t||'今週の賛美',s:VIEWSET.s||'',ids:VIEWSET.l.filter(id=>BYID[id])}:currentList();app.innerHTML='';
   const h=document.createElement('header');h.className='top';
-  h.innerHTML=`<div style="min-width:0"><div class="brand">WORSHIP SETLIST</div>
+  h.innerHTML=`<div style="min-width:0"><div class="brand">${VIEWSET&&!shared?'PREVIOUS SET':'WORSHIP SETLIST'}</div>
     <div class="h1">${esc(cur?cur.t:'今週の賛美')}</div>
     <div class="date">${esc(cur?cur.s:'')}</div></div>
     <button class="iconbtn" id="toDark">${dark?'☀️':'🌙'}</button>`;
   app.appendChild(h);
   const m=document.createElement('main');
-  if(!cur){m.innerHTML=`<div class="center" style="min-height:40vh">今週の賛美はまだ配信されていません。</div>`;}
+  if(!cur){m.innerHTML=`<div class="center" style="min-height:30vh">今週の賛美はまだ配信されていません。${PS.length?'<br>上の「前のセット」から前の分を開けます。':''}</div>`;}
   else if(!cur.ids.length){m.innerHTML=`<div class="center" style="min-height:40vh">まだ曲がありません。</div>`;}
   else{m.innerHTML=`<div class="hint">曲をタップで開きます。楽譜は下側タップで次のページ、上側で前のページ。右上の ✎ で自分用のメモを手書きできます。</div>`;
     cur.ids.forEach((id,i)=>{const s=BYID[id];const el=document.createElement('div');el.className='song';
       el.innerHTML=`<div class="num">${i+1}</div><div class="st"><div class="t">${esc(s.title)}${keyChip(s)}</div></div><div class="pg">${(PAGEINFO[s.id]||s.pages.length)}p</div><div class="chev">›</div>`;
       el.onclick=()=>openViewer(cur.ids,i);m.appendChild(el);});}
+  /* ws_pastsets_v1：セットの切り替えボタン（横に並べて、指で左右に流せる） */
+  if(PS.length){
+    const box=document.createElement('div');
+    const ttl=document.createElement('div');ttl.className='setsttl';ttl.textContent='セットを切り替える（タップ）';box.appendChild(ttl);
+    const row=document.createElement('div');row.className='sets';
+    const chip=(main,sub,on,fn)=>{const b=document.createElement('button');b.type='button';if(on)b.className='on';
+      b.innerHTML=esc(main)+(sub?'<small>'+esc(sub)+'</small>':'');b.onclick=fn;row.appendChild(b);return b};
+    chip(PUB?'今週':'今週（なし）',PUB?setChipLabel(PUB):'',!VIEWSET,()=>{if(!VIEWSET)return;VIEWSET=null;render();window.scrollTo(0,0)});
+    PS.forEach(e=>{const k=setKey(e);const sub=(e.t&&e.t!=='今週の賛美')?e.t:(e.l.length+'曲');
+      chip(setChipLabel(e),sub,VIEWSET&&VIEWSET.k===k,()=>{VIEWSET={k:k,t:e.t,s:e.s,l:e.l.slice()};render();window.scrollTo(0,0)})});
+    box.appendChild(row);
+    if(VIEWSET){const pb=document.createElement('div');pb.className='pastbar';pb.innerHTML='<span>前のセットを表示中</span>';
+      const bk=document.createElement('button');bk.type='button';bk.textContent='今週に戻る';bk.onclick=()=>{VIEWSET=null;render();window.scrollTo(0,0)};pb.appendChild(bk);box.appendChild(pb)}
+    m.insertBefore(box,m.firstChild);
+    setTimeout(()=>{const on=row.querySelector('button.on');if(on&&on.offsetLeft>row.clientWidth-40)row.scrollLeft=on.offsetLeft-12},0);
+  }
   /* ws_ux_v1：職員の道具はいちばん上に（スクロールせずに届く） */
   if(!shared&&isStaff()){
     const g=document.createElement('div');g.className='tools';
